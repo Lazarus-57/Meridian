@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Meridian Actual",
-  description: "Real-time spacecraft tracking and surveillance system. Every satellite. Every launch. Live.",
+  title: "Meridian",
+  description: "Real-time spacecraft tracking and orbital surveillance system. Every satellite. Every launch. Live.",
 };
 
 export default function RootLayout({

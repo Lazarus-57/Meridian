@@ -78,6 +78,12 @@ interface MarkerData {
   html: string;
 }
 
+interface InitialView {
+  lat: number;
+  lng: number;
+  altitude?: number;
+}
+
 // Tracking list: NORAD ID -> (name, type, operator)
 // Only verified active satellites with correct NORAD catalog IDs
 const TRACKED_SATELLITES = [
@@ -928,7 +934,7 @@ function createAircraftMarkerHtml(heading: number | null, altitudeMeters: number
   `;
 }
 
-export default function MapContainer() {
+export default function MapContainer({ initialView }: { initialView?: InitialView }) {
   const [satellites, setSatellites] = useState<SatellitePosition[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSatellite, setSelectedSatellite] = useState<SatellitePosition | null>(null);
@@ -1025,11 +1031,14 @@ export default function MapContainer() {
     if (!globeRef.current) return;
 
     const isAv = modeRef.current === 'aviation';
-    if (isAv) {
-      globeRef.current.pointOfView({ lat: 20.0, lng: 78.9, altitude: 0.45 }, 0);
-    } else {
-      globeRef.current.pointOfView({ lat: 20.5937, lng: 78.9629, altitude: 2.5 }, 0);
-    }
+    const defaultView = isAv
+      ? { lat: 20.0, lng: 78.9, altitude: 0.45 }
+      : { lat: 20.5937, lng: 78.9629, altitude: 2.5 };
+    const view = initialView ?? defaultView;
+    globeRef.current.pointOfView(
+      { lat: view.lat, lng: view.lng, altitude: view.altitude ?? defaultView.altitude },
+      0
+    );
 
     const controls = globeRef.current.controls();
     controls.autoRotate = !isAv;
@@ -1050,7 +1059,7 @@ export default function MapContainer() {
         if (modeRef.current === 'space') controls.autoRotate = true;
       }, 10000);
     });
-  }, []);
+  }, [initialView]);
 
   // Compute orbit path when a satellite is selected
   useEffect(() => {
@@ -1146,11 +1155,10 @@ export default function MapContainer() {
   const allMarkers = useMemo(() => [...htmlElements, ...selectedLabel], [htmlElements, selectedLabel]);
 
   // Memoize tile engine to prevent Globe from re-fetching tiles on every render
+  // Uses Esri World Dark Gray Base (keyless, high-res dark basemap for both modes)
   const tileEngineUrl = useCallback((x: number, y: number, level: number) =>
-    isAviation
-      ? `https://basemaps.cartocdn.com/rastertiles/voyager/${level}/${x}/${y}@2x.png`
-      : `https://basemaps.cartocdn.com/dark_all/${level}/${x}/${y}@2x.png`
-  , [isAviation]);
+    `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${level}/${y}/${x}`
+  , []);
 
   const handleMarkerClick = useCallback((d: any) => {
     if (d.kind === 'satellite') {

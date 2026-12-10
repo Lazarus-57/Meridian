@@ -10,6 +10,20 @@ let cachedData: { json: any; timestamp: number } | null = null;
 // India bounding box for post-fetch filtering
 const INDIA_BOUNDS = { lamin: 6, lamax: 36, lomin: 68, lomax: 98 };
 
+// adsb.lol enforces a 250 NM max radius per request; tile India with overlapping 250 NM circles
+const INDIA_QUERY_POINTS: Array<[number, number]> = [
+  [11, 76],
+  [13, 80],
+  [19, 73],
+  [19, 82],
+  [22, 88],
+  [24, 73],
+  [28, 77],
+  [26, 85],
+  [26, 92],
+  [32, 76],
+];
+
 // adsb.lol category string → OpenSky numeric category
 const CAT_MAP: Record<string, number> = {
   A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, A7: 7,
@@ -28,27 +42,41 @@ export async function GET(_request: NextRequest) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
 
-    // Center of India bounding box, 1400nm radius covers all of it
-    const response = await fetch('https://api.adsb.lol/v2/lat/21/lon/83/dist/1400', {
-      headers: { 'User-Agent': 'Meridian-Actual-Tracker' },
-      signal: controller.signal,
-    });
+    const responses = await Promise.allSettled(
+      INDIA_QUERY_POINTS.map(async ([lat, lon]) => {
+        const res = await fetch(`https://api.adsb.lol/v2/lat/${lat}/lon/${lon}/dist/250`, {
+          headers: { 'User-Agent': 'Meridian-Tracker' },
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`adsb.lol returned ${res.status}`);
+        const json = await res.json();
+        return (json.ac || []) as any[];
+      })
+    );
 
     clearTimeout(timeout);
-    if (!response.ok) throw new Error(`adsb.lol returned ${response.status}`);
 
-    const data = await response.json();
-    const raw: any[] = data.ac || [];
+    const fulfilled = responses.filter(
+      (r): r is PromiseFulfilledResult<any[]> => r.status === 'fulfilled'
+    );
+    if (fulfilled.length === 0) {
+      throw new Error('All adsb.lol sector requests failed');
+    }
 
-    const aircraft = raw
-      .filter((ac) => {
-        if (ac.alt_baro == null || ac.lat == null || ac.lon == null) return false;
-        if (ac.alt_baro === 'ground') return false;
-        // Filter to India bounding box
-        if (ac.lat < INDIA_BOUNDS.lamin || ac.lat > INDIA_BOUNDS.lamax) return false;
-        if (ac.lon < INDIA_BOUNDS.lomin || ac.lon > INDIA_BOUNDS.lomax) return false;
-        return true;
-      })
+    // Deduplicate across overlapping 250 NM sectors by ICAO24 hex
+    const deduped = new Map<string, any>();
+    for (const sector of fulfilled) {
+      for (const ac of sector.value) {
+        if (!ac.hex || deduped.has(ac.hex)) continue;
+        if (ac.alt_baro == null || ac.lat == null || ac.lon == null) continue;
+        if (ac.alt_baro === 'ground') continue;
+        if (ac.lat < INDIA_BOUNDS.lamin || ac.lat > INDIA_BOUNDS.lamax) continue;
+        if (ac.lon < INDIA_BOUNDS.lomin || ac.lon > INDIA_BOUNDS.lomax) continue;
+        deduped.set(ac.hex, ac);
+      }
+    }
+
+    const aircraft = Array.from(deduped.values())
       .slice(0, MAX_AIRCRAFT)
       .map((ac) => ({
         icao24: ac.hex,

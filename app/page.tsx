@@ -149,10 +149,130 @@ function FeatureCard({ icon, title, description }: { icon: string; title: string
   );
 }
 
+// ---- Module Card (Watcher / Sandbox) ----
+function ModuleCard({
+  href,
+  title,
+  subtitle,
+  description,
+  accentColor,
+  icon,
+  disabled = false,
+}: {
+  href: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  accentColor: string;
+  icon: React.ReactNode;
+  disabled?: boolean;
+}) {
+  const inner = (
+    <div
+      className={`
+        relative group rounded-2xl border p-8 sm:p-10 transition-all duration-500 overflow-hidden
+        ${disabled
+          ? 'border-zinc-800/40 bg-zinc-900/20 cursor-not-allowed opacity-50'
+          : 'border-zinc-700/40 bg-[#0a0d1a]/60 backdrop-blur-md cursor-pointer hover:border-opacity-60 hover:shadow-2xl'
+        }
+      `}
+      style={{
+        ['--accent' as string]: accentColor,
+      }}
+    >
+      {/* Subtle corner accent lines */}
+      {!disabled && (
+        <>
+          <div
+            className="absolute top-0 left-0 w-16 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+            style={{ background: `linear-gradient(90deg, ${accentColor}60, transparent)` }}
+          />
+          <div
+            className="absolute top-0 left-0 w-px h-16 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+            style={{ background: `linear-gradient(180deg, ${accentColor}60, transparent)` }}
+          />
+          <div
+            className="absolute bottom-0 right-0 w-16 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+            style={{ background: `linear-gradient(270deg, ${accentColor}60, transparent)` }}
+          />
+          <div
+            className="absolute bottom-0 right-0 w-px h-16 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+            style={{ background: `linear-gradient(0deg, ${accentColor}60, transparent)` }}
+          />
+        </>
+      )}
+
+      {/* Glow on hover */}
+      {!disabled && (
+        <div
+          className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+          style={{
+            background: `radial-gradient(ellipse at center, ${accentColor}08 0%, transparent 70%)`,
+          }}
+        />
+      )}
+
+      <div className="relative z-10">
+        {/* Icon */}
+        <div className="mb-6 w-12 h-12 rounded-xl flex items-center justify-center border transition-all duration-300"
+          style={{
+            borderColor: disabled ? 'rgba(63,63,70,0.3)' : `${accentColor}30`,
+            background: disabled ? 'rgba(24,24,27,0.3)' : `${accentColor}08`,
+          }}
+        >
+          {icon}
+        </div>
+
+        {/* Subtitle */}
+        <p className="text-[10px] font-mono uppercase tracking-[0.4em] mb-3"
+          style={{ color: disabled ? '#52525b' : `${accentColor}99` }}
+        >
+          {subtitle}
+        </p>
+
+        {/* Title */}
+        <h2 className={`text-2xl sm:text-3xl font-extralight uppercase tracking-[0.15em] mb-4 transition-colors duration-300
+          ${disabled ? 'text-zinc-600' : 'text-zinc-100 group-hover:text-white'}`}
+        >
+          {title}
+        </h2>
+
+        {/* Description */}
+        <p className={`text-sm leading-relaxed max-w-sm ${disabled ? 'text-zinc-700' : 'text-zinc-400'}`}>
+          {description}
+        </p>
+
+        {/* Bottom action hint */}
+        <div className="mt-8 flex items-center gap-3">
+          <div className="h-px flex-1 transition-all duration-300"
+            style={{
+              background: disabled
+                ? 'rgba(63,63,70,0.2)'
+                : `linear-gradient(90deg, ${accentColor}30, transparent)`,
+            }}
+          />
+          <span className={`text-[10px] font-mono uppercase tracking-[0.3em] transition-colors duration-300
+            ${disabled ? 'text-zinc-700' : `text-zinc-500 group-hover:text-zinc-300`}`}
+          >
+            {disabled ? 'Coming Soon' : 'Enter →'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (disabled) return inner;
+
+  return (
+    <Link href={href} className="block no-underline">
+      {inner}
+    </Link>
+  );
+}
+
 // ---- Main Landing Page ----
 export default function LandingPage() {
   const [mounted, setMounted] = useState(false);
-  const kofiUrl = process.env.NEXT_PUBLIC_KOFI_URL || 'https://ko-fi.com/meridianmk1';
 
   useEffect(() => {
     setMounted(true);
@@ -227,16 +347,44 @@ export default function LandingPage() {
             80+ spacecraft. 15+ launches. Tracked in real time across the orbital envelope.
           </p>
 
-          <Link
-            href="/tracker"
-            className="inline-block mt-14 px-8 sm:px-12 py-4 border border-cyan-500/30 text-cyan-400 text-sm font-mono uppercase transition-all duration-300 hover:bg-cyan-500/10 hover:border-cyan-400/60"
-            style={{
-              letterSpacing: '0.3em',
-              animation: mounted ? 'fade-up 1s ease-out 2.5s both, glow-pulse 3s ease-in-out 3.5s infinite' : 'none',
-            }}
+          {/* ====== MODULE CARDS ====== */}
+          <div
+            className="mt-14 w-full max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-5 px-2"
+            style={{ animation: mounted ? 'fade-up 1s ease-out 2.5s both' : 'none' }}
           >
-            Enter Meridian
-          </Link>
+            <ModuleCard
+              href="/watcher"
+              title="Watcher"
+              subtitle="Orbital Awareness"
+              description="Track live satellites, aircraft, and launches. Explore the sky above you or watch the full globe in real time."
+              accentColor="#00d9ff"
+              icon={
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00d9ff" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" opacity="0.3" />
+                  <circle cx="12" cy="12" r="4" />
+                  <line x1="12" y1="2" x2="12" y2="6" />
+                  <line x1="12" y1="18" x2="12" y2="22" />
+                  <line x1="2" y1="12" x2="6" y2="12" />
+                  <line x1="18" y1="12" x2="22" y2="12" />
+                </svg>
+              }
+            />
+            <ModuleCard
+              href="/sandbox"
+              title="Sandbox"
+              subtitle="Mission Lab"
+              description="Simulate orbital trajectories, plan launches, and experiment with mission parameters in an isolated environment."
+              accentColor="#10b981"
+              disabled={true}
+              icon={
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3" opacity="0.3" />
+                  <path d="M8 12 L12 8 L16 12 L12 16 Z" />
+                  <circle cx="12" cy="12" r="1.5" fill="#10b981" />
+                </svg>
+              }
+            />
+          </div>
         </div>
 
         {/* Scroll indicator */}
@@ -301,46 +449,20 @@ export default function LandingPage() {
           </p>
 
           <Link
-            href="/tracker"
+            href="/watcher"
             className="inline-block px-8 sm:px-14 py-4 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-sm font-mono uppercase transition-all duration-300 hover:bg-cyan-500/20 hover:border-cyan-400/60 hover:shadow-[0_0_40px_rgba(0,217,255,0.3)]"
             style={{ letterSpacing: '0.3em' }}
           >
-            Launch Tracker
+            Launch Watcher
           </Link>
 
           <div className="mt-20 flex items-center justify-center gap-6 text-zinc-700 text-xs font-mono">
-            <span>MERIDIAN<span className="text-emerald-400/40">.</span>ACTUAL</span>
+            <span>MERIDIAN</span>
             <span className="text-zinc-800">|</span>
-            <span>Mk.1</span>
+            <span>Mk.2</span>
           </div>
         </div>
       </section>
-
-      <a
-        href={kofiUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="fixed bottom-5 right-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-cyan-400/35 bg-[#0b132f]/80 text-cyan-300 backdrop-blur-md transition-all duration-300 hover:scale-105 hover:border-emerald-300/45 hover:text-emerald-300 hover:shadow-[0_0_24px_rgba(16,185,129,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/40 md:bottom-6 md:right-6"
-        aria-label="Buy me a coffee via Ko-fi"
-        title="Buy me a coffee via Ko-fi"
-      >
-        <span className="sr-only">Buy me a coffee</span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          className="h-6 w-6"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 9h10v4a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V9z" />
-          <path d="M16 10h1.5a2.5 2.5 0 1 1 0 5H16" />
-          <path d="M8 6c0-1 1-1.5 1-2.5" />
-          <path d="M11 6c0-1 1-1.5 1-2.5" />
-        </svg>
-      </a>
     </div>
   );
 }
